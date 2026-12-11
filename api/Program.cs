@@ -1,10 +1,12 @@
 using ListingsApi.Data;
 using ListingsApi.Endpoints;
 using ListingsApi.Services;
+using ListingsApi.Validation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
+using FluentValidation;
 using System.Text;
 using System.Threading.RateLimiting;
 
@@ -55,6 +57,8 @@ builder.Services.AddScoped<IPasswordHasher<ListingsApi.Data.Entities.User>, Pass
 // Подключаем базы данных SQLite
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("Default")));
+
+builder.Services.AddValidatorsFromAssemblyContaining<CreateListingRequestValidator>();
 
 // Регистрация сервисов (на один запрос)
 builder.Services.AddScoped<ListingService>();

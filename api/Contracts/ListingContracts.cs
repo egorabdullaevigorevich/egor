@@ -1,7 +1,7 @@
 namespace ListingsApi.Contracts;
  
 public record CreateListingRequest(string Title, decimal Price, int Rooms, int DistrictId, string? Address);
-public record UpdateListingRequest(string Title, decimal Price, int Rooms, int DistrictId, string? Address);
+public record UpdateListingRequest(int Id, string Title, decimal Price, int Rooms, int DistrictId, string? Address);
  
 public record ListingResponse(
     int Id, string Title, decimal Price, int Rooms,

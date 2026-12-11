@@ -1,6 +1,7 @@
 using ListingsApi.Contracts;
 using ListingsApi.Services;
 using Microsoft.AspNetCore.Http.HttpResults;
+using FluentValidation;
 using System.Security.Claims;
  
 namespace ListingsApi.Endpoints;
@@ -29,34 +30,34 @@ public static class ListingEndpoints
         .WithName("GetListing");
  
         group.MapPost("/", async Task<Results<Created<ListingResponse>, BadRequest<string>>>
-            (CreateListingRequest request, ClaimsPrincipal user, ListingService service) =>
+            (CreateListingRequest request, ClaimsPrincipal user, ListingService service,
+             IValidator<CreateListingRequest> validator) =>
         {
-            if (string.IsNullOrWhiteSpace(request.Title)) return TypedResults.BadRequest("Поле title обязательно");
-            if (request.Price <= 0) return TypedResults.BadRequest("Поле price должно быть больше 0");
-            if (request.Rooms is < 1 or > 10) return TypedResults.BadRequest("Поле rooms — от 1 до 10");
- 
+            var validation = await validator.ValidateAsync(request);
+            if (!validation.IsValid)
+                return TypedResults.BadRequest(validation.Errors[0].ErrorMessage);
+
             var ownerId = int.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
             var created = await service.CreateAsync(request, ownerId);
-            if (created is null) return TypedResults.BadRequest("Район с таким districtId не найден");
- 
+            if (created is null)
+                return TypedResults.BadRequest("Район с таким districtId не найден");
+
             return TypedResults.Created($"/api/listings/{created.Id}", created);
         })
         .RequireAuthorization()
         .WithName("CreateListing");
  
         group.MapPut("/{id:int}", async Task<Results<NoContent, NotFound, BadRequest<string>>>
-            (int id, UpdateListingRequest request, ClaimsPrincipal user, ListingService service) =>
+            (int id, UpdateListingRequest request, ClaimsPrincipal user, ListingService service,
+             IValidator<UpdateListingRequest> validator) =>
         {
-            if (string.IsNullOrWhiteSpace(request.Title) || request.Title.Length > 200)
-                return TypedResults.BadRequest("Название обязательно и не должно превышать 200 символов.");
-            if (request.Price <= 0)
-                return TypedResults.BadRequest("Цена должна быть больше 0.");
-            if (request.Rooms is < 1 or > 10)
-                return TypedResults.BadRequest("Количество комнат должно быть от 1 до 10.");
-            if (request.Address?.Length > 300)
-                return TypedResults.BadRequest("Адрес не должен превышать 300 символов.");
+            var requestWithId = request with { Id = id };
+            var validation = await validator.ValidateAsync(requestWithId);
+            if (!validation.IsValid)
+                return TypedResults.BadRequest(validation.Errors[0].ErrorMessage);
+
             var ownerId = int.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
-            return await service.UpdateAsync(id, request, ownerId)
+            return await service.UpdateAsync(id, requestWithId, ownerId)
                 ? TypedResults.NoContent()
                 : TypedResults.NotFound();
         })
